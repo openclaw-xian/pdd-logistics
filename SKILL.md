@@ -1,0 +1,116 @@
+---
+name: pdd-logistics
+description: 拼多多多店铺「物流设置」：运费模板新建（freight-create）、退货地址列表/新增（address-list/address-create）、商品级退货地址绑定（bind-products）。运费模板按件计费；退货地址新增需用户把手机验证码发给 skill；绑定只绑已有地址。默认只读，写入必须 confirmWrite。Use when 用户要新建拼多多运费模板、查看/新增退货地址，或新商品上架后绑定商品退货地址。Negative：不做模板编辑/删除/批量套用、不做按重量计费、不编辑地址、删除地址需 confirmDelete 且不能删默认地址、不自动设默认地址、不代登录。
+---
+
+# pdd-logistics — 物流设置
+
+一个 skill，三个已实现能力：
+
+- `freight-create`：新建运费模板
+- `address-list` / `address-create`：退货地址查看/新增
+- `bind-products`：商品级退货地址绑定
+
+## freight-create
+
+- 模板名
+- 发货地省/市/区（CSD 级联逐列 DOM click）
+- 自定义模板 / 默认 29 区包邮
+- 默认 5 个不配送区；custom 可加额外地区（自动选默认原因）
+- custom 只接受会进入「不配送区域」的地区；进入「买家付运费区域」的地区直接报错
+- 可选买家付运费区域，按件
+- 提交确认 + 回读列表
+
+## address-list
+
+只读列出退货地址：收件人、手机号、地区、详细地址、是否默认。
+
+## address-create
+
+两阶段：
+1. prepare：填表 + 获取验证码 → 
+eeds.phone_code` + `flowId`
+2. continue：用户给验证码 → 填码 → 确认 → 回读
+
+- 新增默认不设默认
+- 不删除、不编辑地址（按用户决定）
+- 验证码不落日志/report
+
+## address-delete
+
+- 需要完整地址：收件人/手机号/省市区/详细地址
+- 必须 `confirmDelete:true`
+- 默认地址拒绝删除
+- 只删除精确匹配的一条；找不到就停
+- 删除后回读列表
+
+## bind-products
+
+- 目标地址必须是已有退货地址
+- 如商品退货页还没有该指定地址，先「添加指定地址」选中它
+- 再按 goods_id 查询商品、勾选、确认添加
+- 回读目标地址卡片
+- 只绑定，不改其他地址/默认
+
+```json
+{
+  "mode": "bind-products",
+  "recordRoot": "<记录目录>",
+  "confirmWrite": true,
+  "shops": [{ "shop": "<店铺A>", "profile": "<profile-A>" }],
+  "address": { "name": "<收件人A>", "phone": "<手机号A>" },
+  "goodsIds": ["<商品ID-A>"]
+}
+```
+
+## 用法
+
+```bash
+node run.mjs logistics-config.json
+```
+
+## 状态
+
+- `done`：成功
+- 
+eeds`：等用户验证码（
+eeds.code=phone_code`）
+- `failed`：失败
+- exit：3 预检 / 4 needs / 5 failed / 0 done
+
+## 空间
+
+- 只用 `pdd-logistics-*` 专用空间
+- 状态：`~/.pdd-logistics-spaces.json`
+- 不碰用户 `店铺-*`
+
+## 测试
+
+- 运费模板：上海市/黄浦区，青海 2/10/1/5，26.8s，回读按件计费，已删测试模板
+- 退货地址：<收件人A> / <手机号A> / 广东广州白云 / <详细地址A>
+  - 正常地址「<收件人A>」验证码提交成功，列表 5 条，未设默认
+- 非规范测试地址会触发「地址不符合规范，是否确认提交」二次确认；已加兜底处理，正常地址不触发
+- 商品绑定：
+  - 授权商品 `<商品ID-A>`，绑定到「<收件人A>」
+  - 卡片显示「已绑定1件商品」
+  - 详情显示「共1件」，商品 ID <商品ID-A>，销售中
+  - 重复跑识别 alreadyBound，20.8s，exit 0
+  - 已选商品 (1)
+
+## custom 实测
+
+- 广西：默认 5 + 广西，成功，23.4s，回读模板；测试模板已删
+- 青海：平台把青海移入「买家付运费区域」，skill 报 `custom_region_became_paid:青海`，不创建模板
+
+## delete 实测
+
+- 用不存在的地址测守卫：`address_not_found_for_delete`，未删除任何真实地址
+- 真实删除成功：<收件人A>地址，10.6s，列表 5→4，默认地址未变
+- 平台前置：地址若被设为「指定退回地址」且绑定商品，需先把商品移到其他地址并从商品退货页删除指定地址，之后才能删地址
+
+## 待实现
+
+- 
+otDeliver.mode=none/custom`
+- 按重量计费
+- 指定条件包邮

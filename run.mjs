@@ -1,0 +1,120 @@
+// run.mjs — pdd-logistics 调度（当前实现 freight-create）
+import fs from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import path from "node:path";
+import os from "node:os";
+import { fileURLToPath } from "node:url";
+
+const CFG_PATH = process.argv[2];
+if (!CFG_PATH) { console.error("用法: node run.mjs logistics-config.json"); process.exit(2); }
+const CFG = JSON.parse(await fs.readFile(CFG_PATH, "utf8"));
+const SELF_DIR = path.dirname(fileURLToPath(import.meta.url));
+const mode = String(CFG.mode || "");
+const isAddress = ["address-list", "address-create", "address-delete"].includes(mode);
+const isBind = mode === "bind-products";
+const WORKER = String(CFG.worker || path.join(SELF_DIR, isBind ? "worker-bind.mjs" : isAddress ? "worker-address.mjs" : "worker-logistics.mjs")).replace(/\\/g, "/");
+const RECORD_ROOT = String(CFG.recordRoot || "").replace(/\\/g, "/").replace(/\/$/, "");
+const EGO = String(CFG.ego || path.join(os.homedir(), ".local", "share", "ego", "active_version_dir", "ego-browser.exe")).replace(/\\/g, "/");
+const RUN_ID = "logistics-" + new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+const RUN_DIR = path.join(RECORD_ROOT || ".", "_runs", RUN_ID);
+const RESULT_DIR = path.join(RUN_DIR, "results");
+const LOG_DIR = path.join(RUN_DIR, "logs");
+const RUNTIME = path.join(os.tmpdir(), "pdd-logistics-runtime", RUN_ID);
+const shops = (CFG.shops || []).map((s) => typeof s === "string" ? { shop: s } : s).filter((s) => s && s.shop);
+const issues = [];
+const addIssue = (code, q) => issues.push({ code, question: q });
+
+if (!["freight-create", "address-list", "address-create", "address-delete", "bind-products"].includes(mode)) addIssue("mode_invalid", "支持 freight-create / address-list / address-create / address-delete / bind-products");
+if (!shops.length) addIssue("shops_missing", "config 需要 shops");
+if (!CFG.recordRoot) addIssue("record_root_missing", "config 需要 recordRoot");
+if (mode === "freight-create") {
+  const tpl = CFG.template || {};
+  if (!String(tpl.name || "").trim()) addIssue("template_name_missing", "模板名不能为空");
+  if (!tpl.shipFrom || !tpl.shipFrom.province || !tpl.shipFrom.city || !tpl.shipFrom.district) addIssue("ship_from_missing", "发货地省/市/区都要填");
+  const nd = (tpl.notDeliver && tpl.notDeliver.mode) || "ask";
+  if (nd === "ask") addIssue("not_deliver_ask", "请先确认不配送区域：default / none / custom");
+  if (nd === "none") addIssue("not_deliver_not_implemented", "notDeliver.mode=none 待实现");
+  if (nd === "custom") {
+    if (String(tpl.notDeliver.base || "default") !== "default") addIssue("not_deliver_base_unsupported", "custom 仅支持 base=default");
+    if (!Array.isArray(tpl.notDeliver.regions) || !tpl.notDeliver.regions.length) addIssue("not_deliver_regions_missing", "custom 需要 regions 列表");
+  }
+  if (CFG.confirmWrite !== true) addIssue("write_not_confirmed", "新建模板需要 confirmWrite:true");
+}
+let ADDRESS_FLOW = null;
+if (mode === "address-create") {
+  const isContinue = !!(CFG.flowId && CFG.phoneCode);
+  if (isContinue) {
+    const flowPath = path.join(RECORD_ROOT || ".", "_flows", String(CFG.flowId) + ".json");
+    try { ADDRESS_FLOW = JSON.parse(await fs.readFile(flowPath, "utf8")); } catch (e) { addIssue("flow_not_found", "找不到 address flow：" + flowPath); }
+    if (CFG.confirmWrite !== true) addIssue("write_not_confirmed", "提交地址需要 confirmWrite:true");
+  } else {
+    const a = CFG.address || {};
+    if (!a.name || !a.phone || !a.region || !a.region.province || !a.region.city || !a.region.district || !a.detail) addIssue("address_missing", "address 需要 name/phone/region(省市区)/detail");
+    if (CFG.confirmWrite !== true) addIssue("write_not_confirmed", "新增地址需要 confirmWrite:true");
+  }
+}
+if (mode === "address-list" && CFG.confirmWrite === false) addIssue("write_not_confirmed", "address-list 不需要 confirmWrite");
+if (mode === "address-delete") {
+  const a = CFG.address || {};
+  if (!a.name || !a.phone || !a.region || !a.region.province || !a.region.city || !a.region.district || !a.detail) addIssue("delete_address_missing", "address-delete 需要完整 name/phone/region/detail");
+  if (CFG.confirmDelete !== true) addIssue("delete_not_confirmed", "删除地址需要 confirmDelete:true");
+}
+if (mode === "bind-products") {
+  const a = CFG.address || {};
+  if (!a.name || !a.phone) addIssue("bind_address_missing", "bind-products 需要 address.name/address.phone");
+  if (!Array.isArray(CFG.goodsIds) || !CFG.goodsIds.length) addIssue("goods_ids_missing", "bind-products 需要 goodsIds");
+  if (CFG.confirmWrite !== true) addIssue("write_not_confirmed", "绑定商品需要 confirmWrite:true");
+}
+if (!existsSync(EGO)) addIssue("ego_not_found", "ego-browser 不可用");
+if (issues.length) { console.log("PREFLIGHT=needs_user_input"); console.log(JSON.stringify({ status: "needs_user_input", issues }, null, 1)); process.exit(3); }
+
+await fs.mkdir(RESULT_DIR, { recursive: true });
+await fs.mkdir(LOG_DIR, { recursive: true });
+await fs.mkdir(RUNTIME, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function runOne(store, i) {
+  const addressAction = mode === "address-list" ? "list" : mode === "address-delete" ? "delete" : mode === "address-create" ? (CFG.flowId && CFG.phoneCode ? "continue-create" : "prepare-create") : null;
+  const job = {
+    shop: store.shop, profile: store.profile || null,
+    mode,
+    action: addressAction,
+    template: CFG.template,
+    address: CFG.address,
+    goodsIds: CFG.goodsIds,
+    flowId: CFG.flowId,
+    phoneCode: CFG.phoneCode,    keepOnFailure: CFG.keepOnFailure === true,
+    spaceName: ADDRESS_FLOW && ADDRESS_FLOW.spaceName,
+    recordRoot: CFG.recordRoot,
+    resultPath: path.join(RESULT_DIR, store.shop + ".json"),
+    logPath: path.join(LOG_DIR, store.shop + ".log"),
+  };
+  const wrapper = path.join(RUNTIME, "job-" + i + ".mjs");
+  await fs.writeFile(wrapper, "globalThis.__JOB = " + JSON.stringify(job) + ";\nawait import('file:///" + WORKER + "');\n", "utf8");
+  const started = Date.now();
+  const wrapperUrl = "file:///" + wrapper.replace(/\\/g, "/");
+  const child = spawn(EGO, ["nodejs", "-e", "await import('" + wrapperUrl + "')"], { stdio: "inherit", windowsHide: true });
+  let result = null;
+  child.on("error", (e) => { try { console.error("SPAWN_ERROR=" + e.message); } catch (_) {} });
+  const deadline = started + Number(CFG.jobTimeoutSec || 600) * 1000;
+  while (!result && Date.now() < deadline) {
+    try { result = JSON.parse(await fs.readFile(job.resultPath, "utf8")); } catch (e) { await sleep(500); }
+  }
+  if (!result) result = { ok: false, status: "failed", error: "no_result_file" };
+  try { if (!child.killed) child.kill(); } catch (e) {}
+  try { await fs.rm(wrapper, { force: true }); } catch (e) {}
+  return { shop: store.shop, result, wallSec: Number(((Date.now() - started) / 1000).toFixed(1)) };
+}
+
+const done = [];
+for (let i = 0; i < shops.length; i++) {
+  const r = await runOne(shops[i], i);
+  done.push(r);
+  console.log("DONE " + r.shop + " status=" + (r.result.status || "?") + " wall=" + r.wallSec + "s" + (r.result.error ? " err=" + r.result.error : ""));
+}
+const report = { runId: RUN_ID, mode, recordRoot: RECORD_ROOT, template: CFG.template, stores: done.map((d) => ({ shop: d.shop, wallSec: d.wallSec, ...d.result })) };
+await fs.writeFile(path.join(RUN_DIR, "report.json"), JSON.stringify(report, null, 1), "utf8");
+console.log("REPORT=" + path.join(RUN_DIR, "report.json"));
+if (report.stores.some((s) => s.status === "failed")) process.exit(5);
+if (report.stores.some((s) => s.status === "needs" || s.needs)) process.exit(4);

@@ -1,0 +1,16 @@
+{
+  "mode": "freight-create",
+  "recordRoot": "<记录目录>",
+  "confirmWrite": true,
+  "shops": [
+    { "shop": "<店铺A>", "profile": "<profile-A>" }
+  ],
+  "template": {
+    "name": "<模板名>",
+    "shipFrom": { "province": "<省>", "city": "<市>", "district": "<区>" },
+    "notDeliver": { "mode": "default" },
+    "paidRegions": [
+      { "region": "青海", "firstCount": 2, "firstFee": 10, "addCount": 1, "addFee": 5 }
+    ]
+  }
+}
