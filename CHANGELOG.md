@@ -1,3 +1,9 @@
+## 0.3.7 — 2026-11-27
+
+- 接入店铺级账本：`店铺/<店铺>/<address|freight|bind>/<YYYY-MM>/操作记录.jsonl`。
+- 首次使用必须指定 `ledgerRoot`，未配置返回 `ledger_root_required`。
+- 读取共享账本配置，不默认 C 盘。
+
 # Changelog
 
 ## 0.3.0 — 2026-11-23

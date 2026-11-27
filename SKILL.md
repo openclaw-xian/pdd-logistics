@@ -114,3 +114,7 @@ eeds.code=phone_code`）
 otDeliver.mode=none/custom`
 - 按重量计费
 - 指定条件包邮
+
+## 店铺账本与首次使用
+
+物流地址/模板/绑定操作写 `店铺/<店铺>/<模块>/<YYYY-MM>/操作记录.jsonl`。首次使用必须指定 `ledgerRoot`，未配置返回 `ledger_root_required`，不默认 C 盘；共享配置自动复用。
