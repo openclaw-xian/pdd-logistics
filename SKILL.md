@@ -126,3 +126,12 @@ node run.mjs logistics-config.json
 - 改地址 = 先解绑商品 → 删旧 → 建新；被绑定的指定地址不能直接删。
 - 验证码过期/填错：重新跑 prepare 重新获取；验证码不落日志/report。
 - `custom` 只接受进入「不配送区域」的地区；进入「买家付运费区域」会报 `custom_region_became_paid`，不创建模板。
+
+## 多店铺约定
+
+- 一个 `profile` 只对应一个店铺，`profile` 是唯一身份。
+- `shop` 只用于展示和账本/产物目录，不用于定位登录态。
+- 配置必须显式给 `{ shop, profile }`，不按店铺名猜 profile。
+- 登录、space、操作都按 profile 隔离。
+- profile 缺失/失效 → `shop_not_logged_in` / `login_required`，不自动映射。
+- 账本/产物路径按 shop 分：`<root>/<shop>/...`。
