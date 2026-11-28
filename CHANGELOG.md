@@ -1,3 +1,8 @@
+## 0.3.8 — 2026-11-28
+
+- 修复文档乱码：needs/notDeliver 被吞掉的 n 和反引号补回。
+- README 删除地址能力与 SKILL 对齐。
+
 ## 0.3.7 — 2026-11-27
 
 - 接入店铺级账本：`店铺/<店铺>/<address|freight|bind>/<YYYY-MM>/操作记录.jsonl`。

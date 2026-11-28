@@ -45,8 +45,7 @@ odejs`
 ## 状态
 
 - `done`
-- 
-eeds`（电话验证码）
+- `needs`（电话验证码）
 - `failed`
 - exit：3 预检 / 4 needs / 5 failed / 0 done
 

@@ -28,8 +28,7 @@ description: 拼多多多店铺「物流设置」：运费模板新建（freight
 ## address-create
 
 两阶段：
-1. prepare：填表 + 获取验证码 → 
-eeds.phone_code` + `flowId`
+1. prepare：填表 + 获取验证码 → `needs.phone_code` + `flowId`
 2. continue：用户给验证码 → 填码 → 确认 → 回读
 
 - 新增默认不设默认
@@ -72,9 +71,7 @@ node run.mjs logistics-config.json
 ## 状态
 
 - `done`：成功
-- 
-eeds`：等用户验证码（
-eeds.code=phone_code`）
+- `needs`：等用户验证码（`needs.code=phone_code`）
 - `failed`：失败
 - exit：3 预检 / 4 needs / 5 failed / 0 done
 
@@ -110,8 +107,7 @@ eeds.code=phone_code`）
 
 ## 待实现
 
-- 
-otDeliver.mode=none/custom`
+- `notDeliver.mode=none/custom`
 - 按重量计费
 - 指定条件包邮
 

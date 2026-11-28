@@ -29,8 +29,7 @@
 - 填表
 - 点获取验证码
 - 页面保持打开
-- 返回 `status:"needs"`、
-eeds.code:"phone_code"`、`flowId`
+- 返回 `status:"needs"`、`needs.code:"phone_code"`、`flowId`
 - flow 文件：`<recordRoot>/_flows/<flowId>.json`
 - 不 finish 空间
 
