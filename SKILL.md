@@ -114,3 +114,15 @@ node run.mjs logistics-config.json
 ## 店铺账本与首次使用
 
 物流地址/模板/绑定操作写 `店铺/<店铺>/<模块>/<YYYY-MM>/操作记录.jsonl`。首次使用必须指定 `ledgerRoot`，未配置返回 `ledger_root_required`，不默认 C 盘；共享配置自动复用。
+
+## 前置
+
+- Windows + ego-browser + Node.js
+- 店铺 profile 已登录
+- 首次使用配置 `ledgerRoot`
+
+## 地址与模板边界
+
+- 改地址 = 先解绑商品 → 删旧 → 建新；被绑定的指定地址不能直接删。
+- 验证码过期/填错：重新跑 prepare 重新获取；验证码不落日志/report。
+- `custom` 只接受进入「不配送区域」的地区；进入「买家付运费区域」会报 `custom_region_became_paid`，不创建模板。

@@ -8,7 +8,7 @@
 - `address-create`：退货地址新增（prepare + 用户验证码 → continue）
 - `bind-products`：商品级退货地址绑定
 
-不编辑/删除退货地址，不自动设默认地址。
+支持删除退货地址（`confirmDelete:true`；默认地址拒绝删除）；不编辑地址、不自动设默认地址。
 
 ```bash
 node run.mjs logistics-config.json
