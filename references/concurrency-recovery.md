@@ -108,3 +108,18 @@ node space.mjs sweep [minAgeMin]
 4. space list 不再出现该临时 space
 5. 同商品立即重跑不出现 goods_lock_timeout
 ```
+
+## 自测
+
+```bash
+node cleanup-self-test.mjs [profile]
+```
+
+不打开商品页，只验证：
+
+```text
+1. 死 PID 锁立即回收
+2. 临时 space 创建成功
+3. 临时 space 删除成功
+4. 输出 ok:true
+```

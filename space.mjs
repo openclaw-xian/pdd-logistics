@@ -15,11 +15,13 @@ else if (cmd === "clean") {
   const targets = process.argv.slice(3).filter(Boolean);
   if (!targets.length) { console.error("用法: node space.mjs clean <spaceId|spaceName> [...]"); process.exit(2); }
   req = { action: "cleanup", spaces: targets.map((x) => /^\d+$/.test(x) ? { id: Number(x) } : { name: x }) };
+} else if (cmd === "self-test") {
+  req = { action: "self-test", prefix: PREFIX, profile: process.argv[3] || "" };
 } else if (cmd === "sweep") {
   const minAgeMin = Number(process.argv[3] || 15);
   req = { action: "sweep", prefix: PREFIX, minAgeMs: Math.max(0, minAgeMin) * 60000 };
 } else {
-  console.error("用法: node space.mjs list | clean <spaceId|spaceName> [...] | sweep [minAgeMin]");
+  console.error("用法: node space.mjs list | clean <spaceId|spaceName> [...] | sweep [minAgeMin] | self-test [profile]");
   process.exit(2);
 }
 

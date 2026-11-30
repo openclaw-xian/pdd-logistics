@@ -11,6 +11,33 @@ if (req.action === "list") {
   process.exit(0);
 }
 
+
+if (req.action === "self-test") {
+  const ps = await profiles();
+  const p = req.profile ? ps.find((x) => String(x.name || "") === String(req.profile)) : ps[0];
+  if (!p) {
+    result.skipped.push({ reason: "no_profile" });
+    result.ok = false;
+    console.log("SPACE_CLEANUP=" + JSON.stringify(result));
+    process.exit(3);
+  }
+  const name = String(req.prefix || "pdd-selftest").replace(/-$/, "") + "-selftest-" + Date.now().toString(36);
+  let t = null;
+  try {
+    t = await taskSpace(name, { profileId: p.id });
+    const found = (await listTaskSpaces()).some((r) => String(r.id) === String(t.id));
+    await t.finish({ keep: [] });
+    const gone = !(await listTaskSpaces()).some((r) => String(r.id) === String(t.id));
+    result.space = { id: t.id, name, profile: p.name, found, gone };
+    result.ok = found && gone;
+  } catch (e) {
+    result.errors.push({ error: String(e && e.message || e) });
+    result.ok = false;
+  }
+  console.log("SPACE_CLEANUP=" + JSON.stringify(result));
+  process.exit(result.ok ? 0 : 1);
+}
+
 let targets = [];
 if (req.action === "sweep") {
   const prefix = String(req.prefix || "pdd-marketing-");
