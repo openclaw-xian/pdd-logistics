@@ -34,7 +34,8 @@ function cleanupOnce(spaces) {
   if (!spaces.length) return null;
   const req = { action: "cleanup", spaces };
   const expr = "globalThis.__PDD_CLEANUP_REQ=" + JSON.stringify(req) + ";await import('file:///" + cleanup.replace(/\\/g, "/") + "')";
-  const r = spawnSync(ego, ["nodejs", "-e", expr], { encoding: "utf8", windowsHide: true, timeout: 60000 });
+  const isNode = path.resolve(ego).toLowerCase() === path.resolve(process.execPath).toLowerCase();
+  const r = spawnSync(ego, isNode ? ["-e", expr] : ["nodejs", "-e", expr], { encoding: "utf8", windowsHide: true, timeout: 60000 });
   const text = String(r.stdout || "") + "\n" + String(r.stderr || "");
   log("cleanup code=" + r.status + " out=" + String(r.stdout || "").trim() + " err=" + String(r.stderr || "").trim());
   const line = text.split(/\r?\n/).find((x) => x.startsWith("SPACE_CLEANUP="));

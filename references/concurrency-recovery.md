@@ -132,3 +132,16 @@ CFG.jobTimeoutSec 生效
 ```
 
 同机且持有 PID 活着的锁不会按 TTL 或年龄过期。
+
+## watchdog 自测
+
+```bash
+node watchdog-self-test.mjs
+```
+
+验证两种场景：
+
+```text
+parent_killed → 读取登记表 → 发出 cleanup 请求 → attempts=1
+run_done      → 直接退出 → 不发 cleanup 请求
+```
