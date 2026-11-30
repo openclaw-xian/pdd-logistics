@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { resolveShops } from "./stores.mjs";
+import { resolveShops, groupGoodsIdsByShop } from "./stores.mjs";
 import { resolveLedgerRoot } from "./shop-ledger.mjs";
 
 const SELF = path.dirname(fileURLToPath(import.meta.url));
@@ -27,7 +27,13 @@ export async function runCheck(cfgPath = "") {
   const ledgerRoot = resolveLedgerRoot(cfg);
   if (!ledgerRoot) warnings.push({ code: "ledger_root_optional", question: "未配置 ledgerRoot；只读模式可跑，写模式会 exit 3" });
 
-  const stores = await resolveShops(cfg.shops || [], { cfg, recordRoot });
+  let shopsInput = cfg.shops || [];
+  if (!shopsInput.length && Array.isArray(cfg.goodsIds) && cfg.goodsIds.length) {
+    const g = await groupGoodsIdsByShop(ledgerRoot, cfg.goodsIds);
+    if (g.unknown.length) issues.push({ code: "unknown_shop", question: "未建档/索引缺失：" + g.unknown.join(", ") + "；先跑 node index.mjs add --shop <店铺> --goods-id " + g.unknown.join(",") });
+    shopsInput = [...g.byShop].map(([shop, goodsIds]) => ({ shop, goodsIds }));
+  }
+  const stores = await resolveShops(shopsInput, { cfg, recordRoot });
   for (const e of stores.errors) {
     const question = "storesConfig 读取失败：" + e.path + " | " + e.message;
     if (e.explicit) issues.push({ code: "stores_config_invalid", question });

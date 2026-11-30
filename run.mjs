@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { spawn } from "node:child_process";
 import path from "node:path";
-import { resolveShops } from "./stores.mjs";
+import { resolveShops, groupGoodsIdsByShop } from "./stores.mjs";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { resolveLedgerRoot, recordShopOperation } from "./shop-ledger.mjs";
@@ -40,6 +40,11 @@ const RUNTIME = path.join(os.tmpdir(), "pdd-logistics-runtime", RUN_ID);
 let shops = (CFG.shops || []).map((s) => typeof s === "string" ? { shop: s } : s).filter((s) => s && s.shop);
 const issues = [];
 const addIssue = (code, q) => issues.push({ code, question: q });
+if (!shops.length && mode === "bind-products" && Array.isArray(CFG.goodsIds) && CFG.goodsIds.length) {
+  const g = await groupGoodsIdsByShop(LEDGER_ROOT, CFG.goodsIds);
+  if (g.unknown.length) addIssue("unknown_shop", "未建档/索引缺失：" + g.unknown.join(", ") + "；先跑 node index.mjs add --shop <店铺> --goods-id " + g.unknown.join(","));
+  else shops = [...g.byShop].map(([shop, goodsIds]) => ({ shop, goodsIds }));
+}
 const storeRes = await resolveShops(shops, { cfg: CFG, recordRoot: RECORD_ROOT });
 shops = storeRes.shops;
 for (const e of storeRes.errors) {
@@ -108,7 +113,7 @@ async function runOne(store, i) {
     action: addressAction,
     template: CFG.template,
     address: CFG.address,
-    goodsIds: CFG.goodsIds,
+    goodsIds: store.goodsIds || CFG.goodsIds,
     flowId: CFG.flowId,
     phoneCode: CFG.phoneCode,    keepOnFailure: CFG.keepOnFailure === true,
     spaceName: CFG.spaceName || (ADDRESS_FLOW && ADDRESS_FLOW.spaceName),

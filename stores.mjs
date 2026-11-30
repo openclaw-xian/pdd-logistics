@@ -60,3 +60,42 @@ export async function resolveShops(shops, { cfg = {}, recordRoot = "" } = {}) {
     needed: need.length > 0,
   };
 }
+
+function safeName(s) { return String(s || "unknown").replace(/[\/:*?"<>|]/g, "_").replace(/\s+/g, "_"); }
+
+export async function resolveShopByGoodsId(root, goodsId) {
+  const id = String(goodsId);
+  let entries = [];
+  try {
+    const j = JSON.parse(await fs.readFile(path.join(root, "索引", "商品索引.json"), "utf8"));
+    entries = Array.isArray(j.entries) ? j.entries : [];
+  } catch {}
+  const hits = entries.filter((e) => String(e.goodsId) === id);
+  if (hits.length) {
+    hits.sort((a, b) => String(b.lastTime || "").localeCompare(String(a.lastTime || "")));
+    return { shop: hits[0].shop, source: "index", matches: hits };
+  }
+  let shops = [];
+  try { shops = await fs.readdir(path.join(root, "商品")); } catch {}
+  for (const shop of shops) {
+    const file = path.join(root, "商品", shop, safeName(id), "商品档案.json");
+    try { await fs.access(file); } catch { continue; }
+    try {
+      const st = JSON.parse(await fs.readFile(file, "utf8"));
+      if (st && st.shop) return { shop: st.shop, source: "state", matches: [st] };
+    } catch {}
+  }
+  return { shop: null, source: "none", matches: [] };
+}
+
+export async function groupGoodsIdsByShop(root, goodsIds) {
+  const byShop = new Map();
+  const unknown = [];
+  for (const id of (goodsIds || []).map(String)) {
+    const r = await resolveShopByGoodsId(root, id);
+    if (!r.shop) { unknown.push(id); continue; }
+    if (!byShop.has(r.shop)) byShop.set(r.shop, []);
+    byShop.get(r.shop).push(id);
+  }
+  return { byShop, unknown };
+}
