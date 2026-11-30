@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.23 — 2026-11-30
+
+- `--check` 输出 stores 候选路径；未给 shops 且无映射时给 `stores_not_configured` warning。
+
 ## 0.3.22 — 2026-11-30
 
 - `storesConfig` 读取错误不再静默：显式来源报 `stores_config_invalid` exit 3；默认来源只 warning。

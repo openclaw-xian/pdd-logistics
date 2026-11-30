@@ -16,10 +16,12 @@ export async function resolveShops(shops, { cfg = {}, recordRoot = "" } = {}) {
   const map = new Map();
   const sources = [];
   const errors = [];
-  for (const c of candidates) {
+  const candidatesOut = candidates.map((c) => ({ ...c, exists: false }));
+  for (const c of candidatesOut) {
     let raw;
     try {
       raw = await fs.readFile(c.path, "utf8");
+      c.exists = true;
     } catch (e) {
       if (c.explicit || (e && e.code !== "ENOENT")) errors.push({ path: c.path, message: String(e && e.message || e), explicit: c.explicit });
       continue;
@@ -54,6 +56,7 @@ export async function resolveShops(shops, { cfg = {}, recordRoot = "" } = {}) {
     mapping: [...map.entries()].map(([shop, profile]) => ({ shop, profile })),
     unresolved,
     errors,
+    candidates: candidatesOut,
     needed: need.length > 0,
   };
 }

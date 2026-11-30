@@ -38,6 +38,8 @@ export async function runCheck(cfgPath = "") {
     issues.push({ code: "stores_not_found", question: "未解析 profile：" + stores.unresolved.join(", ") + "；可用映射：" + available + "；请配置 storesConfig 或 <recordRoot>/_stores.json" });
   }
 
+  if (!(cfg.shops || []).length && !stores.source) warnings.push({ code: "stores_not_configured", question: "未提供 shops，也没有找到 stores 映射；本次只做环境自检" });
+
   let profiles = [];
   if (!fs.existsSync(ego)) {
     issues.push({ code: "ego_not_found", question: "ego-browser 不存在：" + ego });
@@ -65,6 +67,7 @@ export async function runCheck(cfgPath = "") {
       shops: stores.shops,
       mapping: stores.mapping,
       unresolved: stores.unresolved,
+      candidates: stores.candidates,
     },
     profiles,
     issues,
