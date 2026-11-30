@@ -18,7 +18,7 @@ const WORKER = String(CFG.worker || path.join(SELF_DIR, isBind ? "worker-bind.mj
 const RECORD_ROOT = String(CFG.recordRoot || "").replace(/\\/g, "/").replace(/\/$/, "");
 const LEDGER_ROOT = resolveLedgerRoot(CFG);
 const EGO = String(CFG.ego || path.join(os.homedir(), ".local", "share", "ego", "active_version_dir", "ego-browser.exe")).replace(/\\/g, "/");
-const RUN_ID = "logistics-" + new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+const RUN_ID = String(CFG.runId || ("logistics-" + new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)));
 const RUN_DIR = path.join(RECORD_ROOT || ".", "_runs", RUN_ID);
 const RESULT_DIR = path.join(RUN_DIR, "results");
 const LOG_DIR = path.join(RUN_DIR, "logs");
@@ -88,7 +88,8 @@ async function runOne(store, i) {
     goodsIds: CFG.goodsIds,
     flowId: CFG.flowId,
     phoneCode: CFG.phoneCode,    keepOnFailure: CFG.keepOnFailure === true,
-    spaceName: ADDRESS_FLOW && ADDRESS_FLOW.spaceName,
+    spaceName: CFG.spaceName || (ADDRESS_FLOW && ADDRESS_FLOW.spaceName),
+    cleanupSpace: CFG.cleanupSpace === true,
     recordRoot: CFG.recordRoot,
     resultPath: path.join(RESULT_DIR, store.shop + ".json"),
     logPath: path.join(LOG_DIR, store.shop + ".log"),

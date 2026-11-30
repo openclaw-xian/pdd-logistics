@@ -1,6 +1,7 @@
 // worker-logistics.mjs — 运费模板新建（ego 内）
 const fs = await import("node:fs/promises");
 const os = await import("node:os");
+const path = await import("node:path");
 const JOB = globalThis.__JOB || {};
 const T0 = Date.now();
 const logs = [];
@@ -10,6 +11,20 @@ const withTimeout = (fn, ms, fallback) => Promise.race([fn(), sleep(ms).then(() 
 const RECORD_DIR = (JOB.recordRoot || "records").replace(/\\/g, "/").replace(/\/$/, "") + "/" + JOB.shop;
 const SPACE_STATE = String(JOB.spaceStatePath || (os.homedir() + "/.pdd-logistics-spaces.json")).replace(/\\/g, "/");
 let task = null, page = null;
+function spaceKey(s){let h=0;for(const c of String(s||""))h=(h*31+c.codePointAt(0))>>>0;return h.toString(36);}
+async function withProfileLock(fn){
+  const lock=path.join(os.tmpdir(),"pdd-logistics-space-lock-"+spaceKey(JOB.profile));
+  const deadline=Date.now()+90000;
+  for(;;){try{await fs.mkdir(lock);break;}catch(e){if(e.code!=="EEXIST")throw e;let st=null;try{st=await fs.stat(lock);}catch{}if(st&&Date.now()-st.mtimeMs>120000){await fs.rm(lock,{recursive:true,force:true});continue;}if(Date.now()>deadline)throw new Error("space_create_lock_timeout:"+JOB.profile);await sleep(400);}}
+  try{return await fn();}finally{await fs.rm(lock,{recursive:true,force:true}).catch(()=>{});}
+}
+async function ensurePage(){
+  page=(await task.pages())[0]||null;
+  if(!page)page=await task.newPage();
+  if(!page)throw new Error("space_page_create_failed");
+  await page.goto("about:blank",{timeout:15000});
+  return page;
+}
 
 function today() { return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10); }
 function localStamp() { return new Date(Date.now() + 8 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 19) + " +08:00"; }
@@ -35,6 +50,22 @@ async function openShop() {
   const ps = await profiles();
   const prof = ps.find((x) => String(x.name || "") === String(JOB.profile || ""));
   if (!prof) throw new Error("shop_not_logged_in:" + JOB.profile);
+  if (JOB.spaceName) {
+    const spaces = await listTaskSpaces();
+    const hit = spaces.find((s) => String(s.name || "") === String(JOB.spaceName) && String(s.profileName || "") === String(JOB.profile || "") && String(s.ownership) === "agent");
+    if (hit) { task = await taskSpace(hit.id); await ensurePage(); }
+    else await withProfileLock(async () => {
+      const again = await listTaskSpaces();
+      const row = again.find((s) => String(s.name || "") === String(JOB.spaceName) && String(s.profileName || "") === String(JOB.profile || "") && String(s.ownership) === "agent");
+      task = row ? await taskSpace(row.id) : await taskSpace(JOB.spaceName, { profileId: prof.id });
+      await ensurePage();
+    });
+    await page.goto("https://mms.pinduoduo.com/orders/order/carriage/list", { timeout: 60000 });
+    await page.waitForTimeout(5000);
+    const area = await page.evaluate(() => { const t = document.body.innerText || ""; const i = t.indexOf("主账号"); return i >= 0 ? t.slice(Math.max(0, i - 60), i + 8) : ""; });
+    if (!area.includes(JOB.shop)) throw new Error("shop_mismatch:" + area.slice(-40));
+    return;
+  }
   const spaces = await listTaskSpaces();
   const state = await loadState();
   const key = String(JOB.profile || "");
