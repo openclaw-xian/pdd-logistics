@@ -165,3 +165,8 @@ node run-concurrent.mjs config.json
 - 登录、space、操作都按 profile 隔离。
 - profile 缺失/失效 → `shop_not_logged_in` / `login_required`，不自动映射。
 - 账本/产物路径按 shop 分：`<root>/<shop>/...`。
+
+## 退出码
+
+- 0 完成/预览；3 预检；4 needs；5 failed。
+- 同批既有 failed 又有 needs 时，退出码按 failed=5 优先。

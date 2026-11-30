@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.21 — 2026-11-30
+
+- 退出码统一：同批既有 failed 又有 needs 时，failed=5 优先。
+
 ## 0.3.20 — 2026-11-30
 
 - 新增 `stores.mjs`：`shops` 可只写店名，按 `storesConfig` 等显式映射精确解析 profile；未知店名 exit 3。新增 `check.mjs` 与 `node run.mjs --check`；补 `examples/quickstart.json`。
