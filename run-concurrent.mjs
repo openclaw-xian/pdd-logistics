@@ -94,7 +94,7 @@ async function withGoodsLock(goodsId, fn) {
       if (e.code !== "EEXIST") throw e;
       let owner = null; try { owner = JSON.parse(await fs.readFile(ownerFile, "utf8")); } catch {}
       let st = null; try { st = await fs.stat(lock); } catch {}
-      const expired = st && Date.now() - st.mtimeMs > 30 * 60 * 1000;
+      const expired = st && Date.now() - st.mtimeMs > (owner ? 30 * 60 * 1000 : 60 * 1000);
       if (lockOwnerDead(owner) === true || expired) { await fs.rm(lock, { recursive: true, force: true }).catch(() => {}); continue; }
       if (Date.now() > deadline) throw new Error("goods_lock_timeout:" + goodsId);
       await sleep(500);
