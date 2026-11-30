@@ -31,16 +31,26 @@ function registrations() {
   return spaces;
 }
 function cleanupOnce(spaces) {
-  if (!spaces.length) return;
+  if (!spaces.length) return null;
   const req = { action: "cleanup", spaces };
   const expr = "globalThis.__PDD_CLEANUP_REQ=" + JSON.stringify(req) + ";await import('file:///" + cleanup.replace(/\\/g, "/") + "')";
   const r = spawnSync(ego, ["nodejs", "-e", expr], { encoding: "utf8", windowsHide: true, timeout: 60000 });
+  const text = String(r.stdout || "") + "\n" + String(r.stderr || "");
   log("cleanup code=" + r.status + " out=" + String(r.stdout || "").trim() + " err=" + String(r.stderr || "").trim());
+  const line = text.split(/\r?\n/).find((x) => x.startsWith("SPACE_CLEANUP="));
+  try { return line ? JSON.parse(line.slice("SPACE_CLEANUP=".length)) : null; } catch { return null; }
 }
 
-for (let i = 0; i < 6; i++) {
-  cleanupOnce(registrations());
-  if (i < 5) await sleep(2000);
+let attempts = 0;
+for (let i = 0; i < 4; i++) {
+  const spaces = registrations();
+  if (!spaces.length) break;
+  const r = cleanupOnce(spaces);
+  attempts++;
+  const errors = !r || (Array.isArray(r.errors) && r.errors.length > 0);
+  const notFound = !!(r && Array.isArray(r.skipped) && r.skipped.some((x) => x.reason === "not_found"));
+  if (!errors && !notFound) break;
+  if (i < 3) await sleep(1500);
 }
-log("watchdog exit");
+log("watchdog exit attempts=" + attempts);
 process.exit(0);

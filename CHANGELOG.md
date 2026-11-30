@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.13 — 2026-11-30
+
+- run-concurrent 商品锁写入 pid/host；强杀后下一次同商品任务立即回收，不再等 180 秒。watchdog 首次清理成功即退出。
+
 ## 0.3.12 — 2026-11-30
 
 - 并发异常恢复：run-concurrent 为每个临时 space 写登记表；独立 watchdog 在父进程被强杀后按登记清理；启动时清扫超过 15 分钟的僵尸 space。实测两 job address-list 5 秒 SIGTERM 强杀后两个 space 均清理。

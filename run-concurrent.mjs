@@ -76,11 +76,30 @@ process.on("SIGTERM", () => { cleanupAndExit(143); });
 const sweep = await runSpaceCleanup({ action: "sweep", prefix: "pdd-logistics-", minAgeMs: Number(CFG.staleSpaceMinAgeMs || 15 * 60 * 1000), exclude: [] });
 if (sweep.result) console.log("CONCURRENT_SWEEP=" + JSON.stringify({ cleaned: sweep.result.cleaned, errors: sweep.result.errors }));
 
+function lockOwnerDead(owner) {
+  if (!owner || owner.host !== os.hostname() || !Number.isInteger(owner.pid) || owner.pid <= 0) return null;
+  try { process.kill(owner.pid, 0); return false; } catch (e) { return !(e && e.code === "EPERM"); }
+}
 async function withGoodsLock(goodsId, fn) {
   if (!goodsId) return fn();
   const lock = path.join(os.tmpdir(), "pdd-logistics-goods-lock-" + String(goodsId).replace(/[^\w.-]/g, "_"));
+  const ownerFile = path.join(lock, "owner.json");
   const deadline = Date.now() + 180000;
-  for (;;) { try { await fs.mkdir(lock); break; } catch (e) { if (e.code !== "EEXIST") throw e; if (Date.now() > deadline) throw new Error("goods_lock_timeout:" + goodsId); await sleep(500); } }
+  for (;;) {
+    try {
+      await fs.mkdir(lock);
+      await fs.writeFile(ownerFile, JSON.stringify({ pid: process.pid, host: os.hostname(), time: new Date().toISOString() }), "utf8");
+      break;
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+      let owner = null; try { owner = JSON.parse(await fs.readFile(ownerFile, "utf8")); } catch {}
+      let st = null; try { st = await fs.stat(lock); } catch {}
+      const expired = st && Date.now() - st.mtimeMs > 30 * 60 * 1000;
+      if (lockOwnerDead(owner) === true || expired) { await fs.rm(lock, { recursive: true, force: true }).catch(() => {}); continue; }
+      if (Date.now() > deadline) throw new Error("goods_lock_timeout:" + goodsId);
+      await sleep(500);
+    }
+  }
   try { return await fn(); } finally { await fs.rm(lock, { recursive: true, force: true }).catch(() => {}); }
 }
 async function runJob(job) {
