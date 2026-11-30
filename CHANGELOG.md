@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.16 — 2026-11-30
+
+- 修复活锁误删：同机持有 PID 活着时不再按 TTL/年龄过期。run-concurrent 执行 jobTimeoutSec；超时杀进程树、清理登记 space、返回 job_timeout。
+
 ## 0.3.15 — 2026-11-30
 
 - 新增 `cleanup-self-test.mjs`：不打开商品页，只验证死锁回收、临时 space 创建/清理。

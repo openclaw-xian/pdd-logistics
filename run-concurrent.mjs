@@ -74,7 +74,7 @@ async function cleanupAndExit(code) {
 }
 process.on("SIGINT", () => { cleanupAndExit(130); });
 process.on("SIGTERM", () => { cleanupAndExit(143); });
-const sweep = await runSpaceCleanup({ action: "sweep", prefix: "pdd-logistics-", minAgeMs: Number(CFG.staleSpaceMinAgeMs || 15 * 60 * 1000), exclude: [] });
+const sweep = await runSpaceCleanup({ action: "sweep", prefix: "pdd-logistics-", minAgeMs: Number(CFG.staleSpaceMinAgeMs || Math.max(15 * 60 * 1000, Number(CFG.jobTimeoutSec || 0) * 2000)), exclude: [] });
 if (sweep.result) console.log("CONCURRENT_SWEEP=" + JSON.stringify({ cleaned: sweep.result.cleaned, errors: sweep.result.errors }));
 
 const withGoodsLock = createLock("pdd-logistics-goods-lock");
@@ -89,9 +89,18 @@ async function runJob(job) {
   const cfg = path.join(dir, "job-" + job.idx + ".json"); await fs.writeFile(cfg, JSON.stringify(sub, null, 1), "utf8");
   return await withGoodsLock(Array.isArray(job.goodsIds) && job.goodsIds.length === 1 ? job.goodsIds[0] : "", async () => {
     const t0 = Date.now(); const child = spawn(process.execPath, [RUN, cfg], { stdio: "inherit", windowsHide: true });
-    children.add(child);
-    await new Promise((r) => child.on("exit", r));
-    children.delete(child);
+  children.add(child);
+  const timeoutMs = Number(CFG.jobTimeoutSec || 0) * 1000;
+  let timedOut = false;
+  const timer = timeoutMs > 0 ? setTimeout(() => { timedOut = true; killTree(child); }, timeoutMs) : null;
+  await new Promise((r) => child.on("exit", r));
+  if (timer) clearTimeout(timer);
+  children.delete(child);
+  if (timedOut) {
+    let reg = null; try { reg = JSON.parse(await fs.readFile(registryPath, "utf8")); } catch {}
+    if (reg) await runSpaceCleanup({ action: "cleanup", spaces: [reg] });
+    return { jobId: job.idx, shop: job.shop, profile: job.profile, goodsId: job.goodsId || "", mode: job.mode || "", status: "failed", created: false, deleted: false, adId: null, error: "job_timeout", wallSec: Number(((Date.now() - t0) / 1000).toFixed(1)) };
+  }
     const reportPath = path.join(REPORT_ROOT, "_runs", runId, "report.json");
     let s = null; try { s = JSON.parse(await fs.readFile(reportPath, "utf8")).stores[0]; } catch {}
     return s ? { jobId: job.idx, shop: job.shop, profile: job.profile, goodsId: job.goodsId || "", mode: job.mode || "", status: s.status, created: !!s.created, deleted: !!s.deleted, adId: s.adId || s.after?.adId || null, error: s.error || null, wallSec: Number(((Date.now() - t0) / 1000).toFixed(1)) } : { jobId: job.idx, shop: job.shop, profile: job.profile, goodsId: job.goodsId || "", mode: job.mode || "", status: "failed", created: false, deleted: false, adId: null, error: "no_report", wallSec: Number(((Date.now() - t0) / 1000).toFixed(1)) };

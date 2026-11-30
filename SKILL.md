@@ -144,6 +144,7 @@ node run-concurrent.mjs config.json
 - runner 商品锁记录持有进程 pid/host；强杀后下一次同商品任务立即回收锁，不再等 180 秒。watchdog 首次清理成功即退出，只有 space 未创建或清理报错才重试。
 - 管理命令：`node space.mjs list` 查看 space；`node space.mjs clean <spaceId|spaceName>` 精确清理；`node space.mjs sweep [minAgeMin]` 清扫僵尸 space。只清 `ownership=agent`。
 - 自测：`node cleanup-self-test.mjs [profile]`；不打开商品页，只验证死锁回收、临时 space 创建/清理。
+- 超时：`jobTimeoutSec` 生效；超时杀进程树、清理登记 space、返回 `job_timeout`。同机活锁不会按时间误删。
 - 每个 job 独立 `runId`/结果路径，失败不伪造成功。
 
 ## 多店铺约定

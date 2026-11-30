@@ -123,3 +123,12 @@ node cleanup-self-test.mjs [profile]
 3. 临时 space 删除成功
 4. 输出 ok:true
 ```
+
+## 超时
+
+```text
+CFG.jobTimeoutSec 生效
+超时 → 杀进程树 → 清理登记 space → 结果 job_timeout
+```
+
+同机且持有 PID 活着的锁不会按 TTL 或年龄过期。
