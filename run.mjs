@@ -42,6 +42,10 @@ const issues = [];
 const addIssue = (code, q) => issues.push({ code, question: q });
 const storeRes = await resolveShops(shops, { cfg: CFG, recordRoot: RECORD_ROOT });
 shops = storeRes.shops;
+for (const e of storeRes.errors) {
+  const q = "storesConfig 读取失败：" + e.path + " | " + e.message;
+  if (e.explicit) addIssue("stores_config_invalid", q); else console.error("WARN " + q);
+}
 if (storeRes.unresolved.length) addIssue("stores_not_found", "未解析 profile：" + storeRes.unresolved.join(", ") + "；可用映射：" + (storeRes.mapping.map((x) => x.shop + " → " + x.profile).join("; ") || "无") + "；请配置 storesConfig 或 <recordRoot>/_stores.json");
 
 if (!["freight-create", "address-list", "address-create", "address-delete", "bind-products"].includes(mode)) addIssue("mode_invalid", "支持 freight-create / address-list / address-create / address-delete / bind-products");

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.22 — 2026-11-30
+
+- `storesConfig` 读取错误不再静默：显式来源报 `stores_config_invalid` exit 3；默认来源只 warning。
+
 ## 0.3.21 — 2026-11-30
 
 - 退出码统一：同批既有 failed 又有 needs 时，failed=5 优先。

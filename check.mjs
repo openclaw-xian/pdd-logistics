@@ -28,6 +28,11 @@ export async function runCheck(cfgPath = "") {
   if (!ledgerRoot) warnings.push({ code: "ledger_root_optional", question: "未配置 ledgerRoot；只读模式可跑，写模式会 exit 3" });
 
   const stores = await resolveShops(cfg.shops || [], { cfg, recordRoot });
+  for (const e of stores.errors) {
+    const question = "storesConfig 读取失败：" + e.path + " | " + e.message;
+    if (e.explicit) issues.push({ code: "stores_config_invalid", question });
+    else warnings.push({ code: "stores_config_warning", question });
+  }
   if (stores.unresolved.length) {
     const available = stores.mapping.map((x) => x.shop + " → " + x.profile).join("; ") || "无";
     issues.push({ code: "stores_not_found", question: "未解析 profile：" + stores.unresolved.join(", ") + "；可用映射：" + available + "；请配置 storesConfig 或 <recordRoot>/_stores.json" });
