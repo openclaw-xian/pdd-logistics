@@ -37,6 +37,10 @@ async function writeResult(obj) {
 async function loadState() { try { return JSON.parse(await fs.readFile(SPACE_STATE, "utf8")); } catch (e) { return {}; } }
 async function saveState(s) { try { await fs.writeFile(SPACE_STATE, JSON.stringify(s, null, 1), "utf8"); } catch (e) {} }
 
+async function assertNotLogin() {
+  const x = await page.evaluate(() => ({ url: location.href, body: document.body.innerText || "" }));
+  if (/login|passport|signin/i.test(x.url) || (/扫码登录|账号登录|请登录/.test(x.body) && !/商家后台|物流工具|发货管理|主账号/.test(x.body))) throw new Error("login_required:" + x.url);
+}
 async function openShop(skipNavigate = false) {
   const ps = await profiles();
   const prof = ps.find((x) => String(x.name || "") === String(JOB.profile || ""));
@@ -56,7 +60,7 @@ async function openShop(skipNavigate = false) {
       await page.waitForTimeout(5000);
     }
     const text = await page.evaluate(() => document.body.innerText || "");
-    if (!text.includes(JOB.shop)) throw new Error("shop_mismatch");
+    if (!text.includes(JOB.shop)) { await assertNotLogin(); throw new Error("shop_mismatch"); }
     return text;
   }
   const spaces = await listTaskSpaces();
@@ -78,7 +82,7 @@ async function openShop(skipNavigate = false) {
     await page.goto("https://mms.pinduoduo.com/orders/order/carriage/addressManagement", { timeout: 60000 });
     await page.waitForTimeout(5000);
     const text0 = await page.evaluate(() => document.body.innerText || "");
-    if (!text0.includes(JOB.shop)) throw new Error("shop_mismatch");
+    if (!text0.includes(JOB.shop)) { await assertNotLogin(); throw new Error("shop_mismatch"); }
     return text0;
   }
   task = String(entry.ownership) === "agent" ? await taskSpace(entry.id) : await takeOverTaskSpace(entry.id);
@@ -93,7 +97,7 @@ async function openShop(skipNavigate = false) {
     await page.waitForTimeout(5000);
   }
   const text = await page.evaluate(() => document.body.innerText || "");
-  if (!text.includes(JOB.shop)) throw new Error("shop_mismatch");
+  if (!text.includes(JOB.shop)) { await assertNotLogin(); throw new Error("shop_mismatch"); }
   return text;
 }
 

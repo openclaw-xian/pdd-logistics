@@ -46,6 +46,10 @@ async function existingOrNewPage() {
   return newPageSafe();
 }
 
+async function assertNotLogin() {
+  const x = await page.evaluate(() => ({ url: location.href, body: document.body.innerText || "" }));
+  if (/login|passport|signin/i.test(x.url) || (/扫码登录|账号登录|请登录/.test(x.body) && !/商家后台|物流工具|发货管理|主账号/.test(x.body))) throw new Error("login_required:" + x.url);
+}
 async function openShop() {
   const ps = await profiles();
   const prof = ps.find((x) => String(x.name || "") === String(JOB.profile || ""));
@@ -63,7 +67,7 @@ async function openShop() {
     await page.goto("https://mms.pinduoduo.com/orders/order/carriage/list", { timeout: 60000 });
     await page.waitForTimeout(5000);
     const area = await page.evaluate(() => { const t = document.body.innerText || ""; const i = t.indexOf("主账号"); return i >= 0 ? t.slice(Math.max(0, i - 60), i + 8) : ""; });
-    if (!area.includes(JOB.shop)) throw new Error("shop_mismatch:" + area.slice(-40));
+    if (!area.includes(JOB.shop)) { await assertNotLogin(); throw new Error("shop_mismatch:" + area.slice(-40)); }
     return;
   }
   const spaces = await listTaskSpaces();
@@ -91,7 +95,7 @@ async function openShop() {
   await page.goto("https://mms.pinduoduo.com/orders/order/carriage/list", { timeout: 60000 });
   await page.waitForTimeout(5000);
   const shopArea = await page.evaluate(() => { const t = document.body.innerText || ""; const i = t.indexOf("主账号"); return i >= 0 ? t.slice(Math.max(0, i - 60), i + 8) : ""; });
-  if (!shopArea.includes(JOB.shop)) throw new Error("shop_mismatch:" + shopArea.slice(-40));
+  if (!shopArea.includes(JOB.shop)) { await assertNotLogin(); throw new Error("shop_mismatch:" + shopArea.slice(-40)); }
 }
 
 async function templateNames() {

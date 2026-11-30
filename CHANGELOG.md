@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.14 — 2026-11-30
+
+- 新增 `space.mjs`：list / clean / sweep；补 `references/concurrency-recovery.md`。登录失效统一为 `login_required`，实测返回 `login_required:.../login/...`。
+
 ## 0.3.13 — 2026-11-30
 
 - run-concurrent 商品锁写入 pid/host；强杀后下一次同商品任务立即回收，不再等 180 秒。watchdog 首次清理成功即退出；无 owner 的旧锁 60 秒视为残留。
