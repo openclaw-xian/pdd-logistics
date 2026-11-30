@@ -140,6 +140,7 @@ node run-concurrent.mjs config.json
 - 同 profile 的 space/page 创建阶段按 profile 文件锁串行，page 就绪后再并发执行。
 - 同一个 `goodsId` 加商品锁，禁止两个 job 同时改同一条商品/计划。
 - 并发临时 space 默认任务结束 `finish({keep:[]})` 清理；需要保留时在 job 里设 `cleanupSpace:false`。
+- 强杀/崩溃恢复：每个临时 space 登记到 `_runs/<batch>/job-N.space.json`；独立 watchdog 在父进程退出后按登记清理，启动时清扫超过 15 分钟的同类僵尸 space。
 - 每个 job 独立 `runId`/结果路径，失败不伪造成功。
 
 ## 多店铺约定
