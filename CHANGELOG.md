@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.11 — 2026-11-30
+
+- bind-products 先查“已绑定商品”详情：placeholder 兼容「请输入商品名称或ID」；全部已绑返回 alreadyBound:true，只对缺失商品添加。
+- 实测 1021620591860/1021618354254/1021616324527 均 alreadyBound:true，无重复绑定。
+
 ## 0.3.10 — 2026-11-30
 
 - 新增 run-concurrent：job 级并发，一 job 一 space + 一 page。

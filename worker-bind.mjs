@@ -123,8 +123,8 @@ async function openProductPicker() {
   await page.mouse.click(card.button.x, card.button.y); await page.waitForTimeout(2500);
 }
 
-async function bindProducts() {
-  const ids = (JOB.goodsIds || []).map(String).filter(Boolean);
+async function bindProducts(idsArg) {
+  const ids = (idsArg || JOB.goodsIds || []).map(String).filter(Boolean);
   if (!ids.length) throw new Error("goods_ids_missing");
   await openProductPicker();
   const fill = await page.evaluate((ids) => {
@@ -193,11 +193,38 @@ async function bindProducts() {
 
 async function checkDetailForIds(ids) {
   const card = await findAddressCard(JOB.address);
-  if (!card || !card.detailButton) throw new Error("address_detail_button_not_found");
+  if (!card || !card.detailButton) return { found: [], foundAll: false, text: "" };
   await page.mouse.click(card.detailButton.x, card.detailButton.y);
   await page.waitForTimeout(2000);
+  const found = [];
+  for (const id of ids) {
+    const ok = await page.evaluate((id) => {
+      const vis = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+      const t = (x) => (x ? String(x.innerText || x.textContent || "").replace(/\s+/g, " ").trim() : "");
+      const inp = [...document.querySelectorAll("input")].find((x) => vis(x) && /商品名称或ID|商品ID/.test(String(x.placeholder || "")));
+      if (!inp) return false;
+      const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      set.call(inp, String(id));
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      const ir = inp.getBoundingClientRect(); const iy = ir.top + ir.height / 2;
+      const btns = [...document.querySelectorAll("button,span,div")].filter((x) => vis(x) && !x.children.length && t(x) === "查询");
+      let best = null, bd = 1e9;
+      for (const b of btns) { const r = b.getBoundingClientRect(); const d = Math.abs(r.top + r.height / 2 - iy); if (d < bd) { bd = d; best = b; } }
+      if (best) { const r = best.getBoundingClientRect(); window.__pddQueryPoint = { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; }
+      return !!best;
+    }, id);
+    if (!ok) continue;
+    const pt = await page.evaluate(() => window.__pddQueryPoint || null);
+    if (pt) await page.mouse.click(pt.x, pt.y);
+    await page.waitForTimeout(2200);
+    const hit = await page.evaluate((id) => {
+      const t = (x) => (x ? String(x.innerText || x.textContent || "").replace(/\s+/g, " ").trim() : "");
+      return [...document.querySelectorAll("tr")].some((tr) => tr.offsetParent && t(tr).includes(String(id)) && /移动到其他退货地址|撤销绑定|修改/.test(t(tr)));
+    }, id);
+    if (hit) found.push(String(id));
+  }
   const text = await page.evaluate(() => document.body.innerText || "");
-  const found = ids.filter((id) => text.includes(String(id)));
   return { found, foundAll: found.length === ids.length, text: text.slice(-800) };
 }
 async function main() {
@@ -205,14 +232,17 @@ async function main() {
   await ensureSpecifiedAddress(JOB.address);
   const beforeCard = await findAddressCard(JOB.address);
   const before = beforeCard?.text || "";
-  const bind = await bindProducts();
+  const ids = (JOB.goodsIds || []).map(String).filter(Boolean);
+  const pre = await checkDetailForIds(ids).catch((e) => ({ found: [], foundAll: false, error: String(e.message || e) }));
+  if (pre.foundAll) return { status: "done", alreadyBound: true, address: JOB.address, goodsIds: JOB.goodsIds, before, after: before, detail: pre };
+  const missing = ids.filter((id) => !pre.found.includes(id));
+  await openShop();
+  const bind = await bindProducts(missing);
   if (bind.noRows) {
-    const detail = await checkDetailForIds(JOB.goodsIds.map(String));
-    if (detail.foundAll) return { status: "done", alreadyBound: true, address: JOB.address, goodsIds: JOB.goodsIds, before, after: before, detail };
-    throw new Error("product_rows_not_found_and_detail_missing:" + JOB.goodsIds.join(","));
+    throw new Error("product_rows_not_found_and_detail_missing:" + missing.join(","));
   }
   const after = (await findAddressCard(JOB.address))?.text || "";
-  return { status: "done", alreadyBound: false, address: JOB.address, goodsIds: JOB.goodsIds, before, after, selected: bind.selected, card: bind.card };
+  return { status: "done", alreadyBound: false, address: JOB.address, goodsIds: JOB.goodsIds, alreadyFound: pre.found, newlyBound: missing, before, after, selected: bind.selected, card: bind.card };
 }
 
 let result;
