@@ -1,5 +1,6 @@
 {
   "mode": "freight-create",
+  "ledgerRoot": "<店铺运营日志>",
   "recordRoot": "<记录目录>",
   "confirmWrite": true,
   "shops": [

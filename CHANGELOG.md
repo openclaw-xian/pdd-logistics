@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.19 — 2026-11-30
+
+- `address-list` 只读模式不再强制 `ledgerRoot`：缺失时 warning 并跳过 shop ledger；写模式仍 exit 3。`readConfig` 区分 ENOENT。主示例补 `ledgerRoot`。实测无共享账本跑 address-list exit 0。
+
 ## 0.3.18 — 2026-11-30
 
 - 配置读取去 BOM；缺文件/JSON 错误改为单行提示 exit 2。补 `examples/run-concurrent.example.json` 和恢复文档链接；修正并发段“同一条商品/计划”的物流措辞。

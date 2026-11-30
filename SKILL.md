@@ -115,6 +115,7 @@ node run.mjs logistics-config.json
 ## 店铺账本与首次使用
 
 物流地址/模板/绑定操作写 `店铺/<店铺>/<模块>/<YYYY-MM>/操作记录.jsonl`。首次使用必须指定 `ledgerRoot`，未配置返回 `ledger_root_required`，不默认 C 盘；共享配置自动复用。
+- `address-list` 未配置 `ledgerRoot` 时只打印 warning 并跳过 shop ledger；写模式才返回 `ledger_root_required`。
 
 ## 前置
 

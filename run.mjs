@@ -12,7 +12,7 @@ if (!CFG_PATH) { console.error("用法: node run.mjs logistics-config.json"); pr
 async function readConfig(file) {
   let text;
   try { text = await fs.readFile(file, "utf8"); }
-  catch { console.error("配置文件不存在: " + file); process.exit(2); }
+  catch (e) { console.error((e && e.code === "ENOENT" ? "配置文件不存在: " : "配置读取失败: ") + file + (e && e.code !== "ENOENT" ? " | " + e.message : "")); process.exit(2); }
   text = text.replace(/^﻿/, "");
   try { return JSON.parse(text); }
   catch (e) { console.error("配置 JSON 解析失败: " + file + " | " + e.message); process.exit(2); }
@@ -38,7 +38,9 @@ const addIssue = (code, q) => issues.push({ code, question: q });
 if (!["freight-create", "address-list", "address-create", "address-delete", "bind-products"].includes(mode)) addIssue("mode_invalid", "支持 freight-create / address-list / address-create / address-delete / bind-products");
 if (!shops.length) addIssue("shops_missing", "config 需要 shops");
 if (!CFG.recordRoot) addIssue("record_root_missing", "config 需要 recordRoot");
-if (!LEDGER_ROOT) addIssue("ledger_root_required", "首次使用请指定运营日志目录 ledgerRoot，不要默认 C 盘");
+const readOnlyMode = mode === "address-list";
+if (!LEDGER_ROOT && !readOnlyMode) addIssue("ledger_root_required", "首次使用请指定运营日志目录 ledgerRoot，不要默认 C 盘");
+if (!LEDGER_ROOT && readOnlyMode) console.error("WARN ledgerRoot 未配置（只读模式跳过记账）");
 if (mode === "freight-create") {
   const tpl = CFG.template || {};
   if (!String(tpl.name || "").trim()) addIssue("template_name_missing", "模板名不能为空");
@@ -124,7 +126,7 @@ for (let i = 0; i < shops.length; i++) {
   const r = await runOne(shops[i], i);
   done.push(r);
   try {
-    await recordShopOperation({ root: LEDGER_ROOT, shop: r.shop, module: mode.startsWith("address") ? "address" : mode === "freight-create" ? "freight" : "bind", action: mode, period: "", status: r.result.status || "unknown", outputs: r.result.records || [], runId: RUN_ID, evidence: path.join(RESULT_DIR, r.shop + ".json") });
+    if (LEDGER_ROOT) await recordShopOperation({ root: LEDGER_ROOT, shop: r.shop, module: mode.startsWith("address") ? "address" : mode === "freight-create" ? "freight" : "bind", action: mode, period: "", status: r.result.status || "unknown", outputs: r.result.records || [], runId: RUN_ID, evidence: path.join(RESULT_DIR, r.shop + ".json") });
   } catch (e) { console.error("SHOP_LEDGER_FAILED " + (e && e.message || e)); }
   console.log("DONE " + r.shop + " status=" + (r.result.status || "?") + " wall=" + r.wallSec + "s" + (r.result.error ? " err=" + r.result.error : ""));
 }
