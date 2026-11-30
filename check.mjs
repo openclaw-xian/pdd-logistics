@@ -29,9 +29,12 @@ export async function runCheck(cfgPath = "") {
 
   let shopsInput = cfg.shops || [];
   if (!shopsInput.length && Array.isArray(cfg.goodsIds) && cfg.goodsIds.length) {
-    const g = await groupGoodsIdsByShop(ledgerRoot, cfg.goodsIds);
-    if (g.unknown.length) issues.push({ code: "unknown_shop", question: "未建档/索引缺失：" + g.unknown.join(", ") + "；先跑 node index.mjs add --shop <店铺> --goods-id " + g.unknown.join(",") });
-    shopsInput = [...g.byShop].map(([shop, goodsIds]) => ({ shop, goodsIds }));
+    if (!ledgerRoot) issues.push({ code: "ledger_root_required", question: "未配置 ledgerRoot，无法按 goodsId 反查店铺" });
+    else {
+      const g = await groupGoodsIdsByShop(ledgerRoot, cfg.goodsIds);
+      if (g.unknown.length) issues.push({ code: "unknown_shop", question: "未建档/索引缺失：" + g.unknown.join(", ") + "；先跑 node index.mjs add --shop <店铺> --goods-id " + g.unknown.join(",") });
+      shopsInput = [...g.byShop].map(([shop, goodsIds]) => ({ shop, goodsIds }));
+    }
   }
   const stores = await resolveShops(shopsInput, { cfg, recordRoot });
   for (const e of stores.errors) {
@@ -76,6 +79,7 @@ export async function runCheck(cfgPath = "") {
       candidates: stores.candidates,
     },
     profiles,
+    degraded: !shopsInput.length && !stores.source,
     issues,
     warnings,
   }, null, 1));

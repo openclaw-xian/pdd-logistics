@@ -73,7 +73,7 @@ export async function resolveShopByGoodsId(root, goodsId) {
   const hits = entries.filter((e) => String(e.goodsId) === id);
   if (hits.length) {
     hits.sort((a, b) => String(b.lastTime || "").localeCompare(String(a.lastTime || "")));
-    return { shop: hits[0].shop, source: "index", matches: hits };
+    return { shop: hits[0].shop, source: "index", matches: hits, conflict: hits.length > 1 };
   }
   let shops = [];
   try { shops = await fs.readdir(path.join(root, "商品")); } catch {}

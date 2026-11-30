@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.25 — 2026-11-30
+
+- 索引 `updateIndex` 加共享锁，避免并发丢更新。
+
 ## 0.3.24 — 2026-11-30
 
 - `bind-products` 只给 `goodsIds` 时按账本索引自动分店；`--check` 同步解析；并发汇总补 `requested/before/after/message`。
