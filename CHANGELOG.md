@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.20 — 2026-11-30
+
+- 新增 `stores.mjs`：`shops` 可只写店名，按 `storesConfig` 等显式映射精确解析 profile；未知店名 exit 3。新增 `check.mjs` 与 `node run.mjs --check`；补 `examples/quickstart.json`。
+
 ## 0.3.19 — 2026-11-30
 
 - `address-list` 只读模式不再强制 `ledgerRoot`：缺失时 warning 并跳过 shop ledger；写模式仍 exit 3。`readConfig` 区分 ENOENT。主示例补 `ledgerRoot`。实测无共享账本跑 address-list exit 0。

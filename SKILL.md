@@ -11,6 +11,13 @@ description: 拼多多多店铺「物流设置」：运费模板新建（freight
 - `address-list` / `address-create`：退货地址查看/新增
 - `bind-products`：商品级退货地址绑定
 
+## 首次使用（30 秒）
+
+1. 自检：`node run.mjs --check`；也可以 `node run.mjs --check config.json`。
+2. 店铺：`shops` 可以只写店名。按 `storesConfig` → `PDD_STORES_CONFIG` → `~/.config/pdd/stores.json` → `<recordRoot|root>/_stores.json` 精确解析 profile；解析不到会列出可用 `shop → profile` 并 exit 3。
+3. 最小只读：复制 `examples/quickstart.json`，填店铺名/目录。
+4. 先只读跑一遍，确认清单后再加 `confirm*` 做写操作。
+
 ## freight-create
 
 - 模板名
