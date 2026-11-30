@@ -1,0 +1,13 @@
+{
+  "root": "<输出目录>",
+  "recordRoot": "<记录目录>",
+  "ledgerRoot": "<店铺运营日志>",
+  "concurrency": 2,
+  "mode": "address-list",
+  "jobs": [
+    {
+      "shop": "<店铺A>",
+      "profile": "<profile-A>"
+    }
+  ]
+}

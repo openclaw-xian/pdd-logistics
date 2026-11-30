@@ -138,14 +138,15 @@ node run-concurrent.mjs config.json
 - 一个并发 job 必须独占一个 `space + page`；同一 space 内的标签页不并发。
 - 同一个 profile 可以并发，但每个 job 用独立 space；不同 profile 天然独立。
 - 同 profile 的 space/page 创建阶段按 profile 文件锁串行，page 就绪后再并发执行。
-- 同一个 `goodsId` 加商品锁，禁止两个 job 同时改同一条商品/计划。
+- 同一个 `goodsId` 加商品锁，禁止两个 job 同时绑定同一商品；运费模板/退货地址按各自名称或 ID 串行。
 - 并发临时 space 默认任务结束 `finish({keep:[]})` 清理；需要保留时在 job 里设 `cleanupSpace:false`。
 - 强杀/崩溃恢复：每个临时 space 登记到 `_runs/<batch>/job-N.space.json`；独立 watchdog 在父进程退出后按登记清理，启动时清扫超过 15 分钟的同类僵尸 space。
 - runner 商品锁记录持有进程 pid/host；强杀后下一次同商品任务立即回收锁，不再等 180 秒。watchdog 首次清理成功即退出，只有 space 未创建或清理报错才重试。
 - 管理命令：`node space.mjs list` 查看 space；`node space.mjs clean <spaceId|spaceName>` 精确清理；`node space.mjs sweep [minAgeMin]` 清扫僵尸 space。只清 `ownership=agent`。
 - 自测：`node cleanup-self-test.mjs [profile]`；不打开商品页，只验证死锁回收、临时 space 创建/清理。
 - watchdog 自测：`node watchdog-self-test.mjs`；验证父进程强杀后清理请求正确，以及 `run.done` 时不误清理。
-- 超时：`jobTimeoutSec` 生效；超时杀进程树、清理登记 space、返回 `job_timeout`。同机活锁不会按时间误删。
+- 超时：`jobTimeoutSec` 生效；超时杀进程树、清理登记 space、返回 `job_timeout`。
+- 恢复细节见 [references/concurrency-recovery.md](references/concurrency-recovery.md)。同机活锁不会按时间误删。
 - 每个 job 独立 `runId`/结果路径，失败不伪造成功。
 
 ## 多店铺约定
