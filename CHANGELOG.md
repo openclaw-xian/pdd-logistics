@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.26 — 2026-12-01
+
+- 并发文档补齐：参数表、并发产物、job_timeout/rate_limited 退出码；README 加 run-concurrent 入口；示例补 staggerMs/jobTimeoutSec。无代码逻辑变更。
+
 ## 0.3.25 — 2026-11-30
 
 - 索引 `updateIndex` 加共享锁，避免并发丢更新。

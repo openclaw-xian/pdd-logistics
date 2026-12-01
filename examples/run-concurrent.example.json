@@ -9,5 +9,7 @@
       "shop": "<店铺A>",
       "profile": "<profile-A>"
     }
-  ]
+  ],
+  "staggerMs": 2000,
+  "jobTimeoutSec": 220
 }

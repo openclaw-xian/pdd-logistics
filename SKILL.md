@@ -158,6 +158,29 @@ node run-concurrent.mjs config.json
 - 恢复细节见 [references/concurrency-recovery.md](references/concurrency-recovery.md)。同机活锁不会按时间误删。
 - 每个 job 独立 `runId`/结果路径，失败不伪造成功。
 
+### 并发参数与产物
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `concurrency` | `jobs.length`（不配=全开） | 全局同时跑的 job 数 |
+| `staggerMs` | `2000` | 同 profile 第 n 个 job 启动前等待 `n × staggerMs` |
+| `jobTimeoutSec` | `0`（**run-concurrent 不超时**） | 超时杀进程树、清理 space、返回 `job_timeout`；建议写操作显式设 220，读设 180 |
+| `staleSpaceMinAgeMs` | `max(15min, jobTimeoutSec×2)` | 启动扫僵尸 space 的年龄阈值 |
+| `cleanupSpace` | `job.cleanupSpace !== false` | 本 skill 允许 job 设 `cleanupSpace:false` 保留临时 space |
+
+`run-concurrent` 产物：
+
+```text
+_runs/concurrent-<stamp>-<pid>/concurrent-report.json
+_runs/<runId>/<shop>.json
+run.done
+stdout: CONCURRENT_ITEM= / CONCURRENT_REPORT=
+```
+
+`concurrent-report.json` 的 `results[]` 含 `requested/before/after/message/wallSec`。
+
+退出码：`job_timeout` / `rate_limited` 按 `failed` 处理，exit 5；`rate_limited` 不自动重试。
+
 ## 多店铺约定
 
 - 一个 `profile` 只对应一个店铺，`profile` 是唯一身份。
