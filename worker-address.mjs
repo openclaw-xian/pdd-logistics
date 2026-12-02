@@ -48,7 +48,15 @@ async function openShop(skipNavigate = false) {
   if (JOB.spaceName) {
     const spaces = await listTaskSpaces();
     const hit = spaces.find((s) => String(s.name || "") === String(JOB.spaceName) && String(s.profileName || "") === String(JOB.profile || "") && String(s.ownership) === "agent");
-    if (hit) { task = await taskSpace(hit.id); await ensurePage(); }
+    if (hit) {
+      task = await taskSpace(hit.id);
+      if (skipNavigate) {
+        const pages = await task.pages().catch(() => []);
+        page = pages.find(async (p) => /addressManagement|aftersales/.test(String(await p.url()))) || pages[pages.length - 1] || await task.newPage();
+      } else {
+        await ensurePage();
+      }
+    }
     else await withProfileLock(async () => {
       const again = await listTaskSpaces();
       const row = again.find((s) => String(s.name || "") === String(JOB.spaceName) && String(s.profileName || "") === String(JOB.profile || "") && String(s.ownership) === "agent");
@@ -167,7 +175,7 @@ async function requestCode() {
   await page.mouse.click(hit.x, hit.y);
   await page.waitForTimeout(1500);
   const txt=await page.evaluate(()=>document.body.innerText||"");
-  if(!txt.includes("验证码发送成功")&&!txt.includes("还剩")) throw new Error("code_not_sent");
+  if(!txt.includes("验证码发送成功")&&!txt.includes("验证码已发送")&&!txt.includes("还剩")&&!/\d+\s*\/\s*\d+/.test(txt)&&!/重新获取|秒后/.test(txt)) throw new Error("code_not_sent");
   return true;
 }
 
@@ -316,7 +324,7 @@ async function continueEdit() {
   const modalStill=text.includes("编辑退货地址");
   if(!newRow||modalStill) throw new Error("address_edit_not_verified:row="+!!newRow+" modal="+modalStill);
   const changedIdentity=flow.oldAddress.name!==flow.address.name||flow.oldAddress.phone!==flow.address.phone||flow.oldAddress.detail!==flow.address.detail;
-  if(changedIdentity&&oldRow) throw new Error("old_address_still_present_after_edit");
+  if(changedIdentity&&oldRow&&oldRow.text!==newRow.text) throw new Error("old_address_still_present_after_edit");
   await fs.rm(flowPath).catch(()=>{});
   return {status:"done", before:flow.oldAddress, after:flow.address, verified:true, rowText:(newRow&&newRow.text||"").slice(0,300)};
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.28 — 2026-12-02
+
+- 修复 `address-edit` 验证：旧详细地址是新地址前缀时，不再把同一行误判为旧地址仍存在。
+- 修复 continue 复用 space 时 `ensurePage()` 跳到 `about:blank` 导致 `shop_mismatch`。
+- 验证码发送判断兼容“验证码已发送”“11/11”倒计时、重新获取等平台文案。
+
 ## 0.3.27 — 2026-12-02
 
 - 新增 `address-edit`：完整旧地址匹配 → 编辑弹窗 → 验证码 prepare/continue → 回读新地址；`confirmWrite:true`，不改默认地址。
