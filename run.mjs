@@ -26,7 +26,7 @@ async function readConfig(file) {
 const CFG = await readConfig(CFG_PATH);
 const SELF_DIR = path.dirname(fileURLToPath(import.meta.url));
 const mode = String(CFG.mode || "");
-const isAddress = ["address-list", "address-create", "address-delete"].includes(mode);
+const isAddress = ["address-list", "address-create", "address-edit", "address-delete"].includes(mode);
 const isBind = mode === "bind-products";
 const WORKER = String(CFG.worker || path.join(SELF_DIR, isBind ? "worker-bind.mjs" : isAddress ? "worker-address.mjs" : "worker-logistics.mjs")).replace(/\\/g, "/");
 const RECORD_ROOT = String(CFG.recordRoot || "").replace(/\\/g, "/").replace(/\/$/, "");
@@ -53,7 +53,7 @@ for (const e of storeRes.errors) {
 }
 if (storeRes.unresolved.length) addIssue("stores_not_found", "未解析 profile：" + storeRes.unresolved.join(", ") + "；可用映射：" + (storeRes.mapping.map((x) => x.shop + " → " + x.profile).join("; ") || "无") + "；请配置 storesConfig 或 <recordRoot>/_stores.json");
 
-if (!["freight-create", "address-list", "address-create", "address-delete", "bind-products"].includes(mode)) addIssue("mode_invalid", "支持 freight-create / address-list / address-create / address-delete / bind-products");
+if (!["freight-create", "address-list", "address-create", "address-edit", "address-delete", "bind-products"].includes(mode)) addIssue("mode_invalid", "支持 freight-create / address-list / address-create / address-edit / address-delete / bind-products");
 if (!shops.length) addIssue("shops_missing", "config 需要 shops");
 if (!CFG.recordRoot) addIssue("record_root_missing", "config 需要 recordRoot");
 const readOnlyMode = mode === "address-list";
@@ -73,16 +73,25 @@ if (mode === "freight-create") {
   if (CFG.confirmWrite !== true) addIssue("write_not_confirmed", "新建模板需要 confirmWrite:true");
 }
 let ADDRESS_FLOW = null;
-if (mode === "address-create") {
+if (mode === "address-create" || mode === "address-edit") {
   const isContinue = !!(CFG.flowId && CFG.phoneCode);
   if (isContinue) {
     const flowPath = path.join(RECORD_ROOT || ".", "_flows", String(CFG.flowId) + ".json");
     try { ADDRESS_FLOW = JSON.parse(await fs.readFile(flowPath, "utf8")); } catch (e) { addIssue("flow_not_found", "找不到 address flow：" + flowPath); }
     if (CFG.confirmWrite !== true) addIssue("write_not_confirmed", "提交地址需要 confirmWrite:true");
-  } else {
+    if (mode === "address-edit" && ADDRESS_FLOW && ADDRESS_FLOW.mode !== "edit") addIssue("flow_mode_mismatch", "这个 flow 不是 address-edit");
+  } else if (mode === "address-create") {
     const a = CFG.address || {};
     if (!a.name || !a.phone || !a.region || !a.region.province || !a.region.city || !a.region.district || !a.detail) addIssue("address_missing", "address 需要 name/phone/region(省市区)/detail");
     if (CFG.confirmWrite !== true) addIssue("write_not_confirmed", "新增地址需要 confirmWrite:true");
+  } else {
+    const a = CFG.address || {};
+    const ch = CFG.changes || {};
+    if (!a.name || !a.phone || !a.region || !a.region.province || !a.region.city || !a.region.district || !a.detail) addIssue("edit_address_missing", "address-edit 需要旧地址完整 name/phone/region(省市区)/detail");
+    if (!["name", "phone", "region", "detail"].some((k) => ch[k] != null && ch[k] !== "")) addIssue("edit_changes_missing", "changes 至少需要 name/phone/region/detail 之一");
+    const merged = { ...a, ...ch, region: ch.region || a.region };
+    if (!merged.name || !merged.phone || !merged.region || !merged.region.province || !merged.region.city || !merged.region.district || !merged.detail) addIssue("edit_address_incomplete", "编辑后的 name/phone/region(省市区)/detail 必须完整");
+    if (CFG.confirmWrite !== true) addIssue("write_not_confirmed", "编辑地址需要 confirmWrite:true");
   }
 }
 if (mode === "address-list" && CFG.confirmWrite === false) addIssue("write_not_confirmed", "address-list 不需要 confirmWrite");
@@ -106,13 +115,14 @@ await fs.mkdir(RUNTIME, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function runOne(store, i) {
-  const addressAction = mode === "address-list" ? "list" : mode === "address-delete" ? "delete" : mode === "address-create" ? (CFG.flowId && CFG.phoneCode ? "continue-create" : "prepare-create") : null;
+  const addressAction = mode === "address-list" ? "list" : mode === "address-delete" ? "delete" : mode === "address-create" ? (CFG.flowId && CFG.phoneCode ? "continue-create" : "prepare-create") : mode === "address-edit" ? (CFG.flowId && CFG.phoneCode ? "continue-edit" : "prepare-edit") : null;
   const job = {
     shop: store.shop, profile: store.profile || null,
     mode,
     action: addressAction,
     template: CFG.template,
     address: CFG.address,
+    changes: CFG.changes,
     goodsIds: store.goodsIds || CFG.goodsIds,
     flowId: CFG.flowId,
     phoneCode: CFG.phoneCode,    keepOnFailure: CFG.keepOnFailure === true,

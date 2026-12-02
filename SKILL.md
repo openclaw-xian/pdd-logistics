@@ -1,6 +1,6 @@
 ---
 name: pdd-logistics
-description: 拼多多多店铺「物流设置」：运费模板新建（freight-create）、退货地址列表/新增（address-list/address-create）、商品级退货地址绑定（bind-products）。运费模板按件计费；退货地址新增需用户把手机验证码发给 skill；绑定只绑已有地址。默认只读，写入必须 confirmWrite。Use when 用户要新建拼多多运费模板、查看/新增退货地址，或新商品上架后绑定商品退货地址。Negative：不做模板编辑/删除/批量套用、不做按重量计费、不编辑地址、删除地址需 confirmDelete 且不能删默认地址、不自动设默认地址、不代登录。
+description: 拼多多多店铺「物流设置」：运费模板新建（freight-create）、退货地址列表/新增/编辑（address-list/address-create/address-edit）、商品级退货地址绑定（bind-products）。运费模板按件计费；退货地址新增需用户把手机验证码发给 skill；绑定只绑已有地址。默认只读，写入必须 confirmWrite。Use when 用户要新建拼多多运费模板、查看/新增退货地址，或新商品上架后绑定商品退货地址。Negative：不做模板编辑/删除/批量套用、不做按重量计费、编辑地址需 confirmWrite 且要手机验证码；删除地址需 confirmDelete 且不能删默认地址；不自动设默认地址；不代登录。
 ---
 
 # pdd-logistics — 物流设置
@@ -8,7 +8,7 @@ description: 拼多多多店铺「物流设置」：运费模板新建（freight
 一个 skill，三个已实现能力：
 
 - `freight-create`：新建运费模板
-- `address-list` / `address-create`：退货地址查看/新增
+- `address-list` / `address-create` / `address-edit`：退货地址查看/新增/编辑
 - `bind-products`：商品级退货地址绑定
 
 ## 首次使用（30 秒）
@@ -42,6 +42,43 @@ description: 拼多多多店铺「物流设置」：运费模板新建（freight
 - 新增默认不设默认
 - 创建时不删除/不编辑既有地址
 - 验证码不落日志/report
+
+## address-edit
+
+两阶段，和新增一致：
+
+1. prepare：按完整旧地址匹配行 → 点「编辑」→ 改字段 → 获取验证码 → `needs.phone_code` + `flowId`
+2. continue：用户给验证码 → 填码 → 确认 → 回读新地址
+
+配置：
+
+```json
+{
+  "mode": "address-edit",
+  "recordRoot": "<记录目录>",
+  "ledgerRoot": "<店铺运营日志>",
+  "confirmWrite": true,
+  "shops": ["<店铺A>"],
+  "address": {
+    "name": "<旧收件人>",
+    "phone": "<旧手机号>",
+    "region": {"province": "<省>", "city": "<市>", "district": "<区>"},
+    "detail": "<旧详细地址>"
+  },
+  "changes": {
+    "name": "<新收件人>",
+    "phone": "<新手机号>",
+    "region": {"province": "<省>", "city": "<市>", "district": "<区>"},
+    "detail": "<新详细地址>"
+  }
+}
+```
+
+- `address` 是旧地址完整指纹，必须能精确匹配一条退货地址
+- `changes` 至少一项；未传的字段沿用旧值
+- 不修改默认地址状态
+- 旧地址匹配不到 → `address_not_found_for_edit`
+- 编辑后回读新地址；改了姓名/手机/详细地址时，旧地址不应再存在
 
 ## address-delete
 
@@ -133,7 +170,7 @@ node run.mjs logistics-config.json
 
 ## 地址与模板边界
 
-- 改地址 = 先解绑商品 → 删旧 → 建新；被绑定的指定地址不能直接删。
+- 改地址优先用 `address-edit`；删除被绑定的指定地址仍需先解绑商品，不能直接删。
 - 验证码过期/填错：重新跑 prepare 重新获取；验证码不落日志/report。
 - `custom` 只接受进入「不配送区域」的地区；进入「买家付运费区域」会报 `custom_region_became_paid`，不创建模板。
 

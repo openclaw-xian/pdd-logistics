@@ -8,9 +8,10 @@
 - `freight-create`：新建运费模板（按件计费）
 - `address-list`：退货地址只读列表
 - `address-create`：退货地址新增（prepare + 用户验证码 → continue）
+- `address-edit`：退货地址编辑（完整旧地址匹配 + 验证码 → 回读新地址）
 - `bind-products`：商品级退货地址绑定
 
-支持删除退货地址（`confirmDelete:true`；默认地址拒绝删除）；不编辑地址、不自动设默认地址。
+支持编辑退货地址（`confirmWrite:true`，需验证码）和删除（`confirmDelete:true`；默认地址拒绝删除）；不自动设默认地址。
 
 ```bash
 node run.mjs logistics-config.json

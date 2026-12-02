@@ -234,6 +234,93 @@ async function continueCreate() {
   return {status:"done", address:flow.address, verified:true, rowText:text.slice(-300)};
 }
 
+
+async function findAddressRow(a, actionText) {
+  const need = { name: String(a.name || "").trim(), phone: String(a.phone || "").trim(), region: a.region || {}, detail: String(a.detail || "").trim() };
+  return page.evaluate(({need,actionText})=>{
+    const vis=(x)=>{const r=x.getBoundingClientRect();return r.width>0&&r.height>0;};
+    const txt=(x)=>(x?(x.innerText||x.textContent||"").replace(/\s+/g," ").trim():"");
+    const regionText=[need.region.province,need.region.city,need.region.district].filter(Boolean).join("");
+    for(const tr of [...document.querySelectorAll("tr")].filter(vis)){
+      const t=txt(tr);
+      if(!t.includes(need.name)||!t.includes(need.phone)) continue;
+      if(regionText && !t.replace(/\s+/g,"").includes(regionText)) continue;
+      if(need.detail && !t.includes(need.detail)) continue;
+      const btn=[...tr.querySelectorAll("button,span,div,a")].filter((x)=>vis(x)&&!x.children.length&&txt(x)===actionText)[0];
+      if(!btn) continue;
+      const r=btn.getBoundingClientRect();
+      return {text:t,isDefault:/已设为默认/.test(t),x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};
+    }
+    return null;
+  },{need,actionText});
+}
+
+async function prepareEdit() {
+  const oldAddress = JOB.address || {};
+  const changes = JOB.changes || {};
+  const newAddress = { ...oldAddress, ...changes, region: changes.region || oldAddress.region };
+  const row = await findAddressRow(oldAddress, "编辑");
+  if (!row) throw new Error("address_not_found_for_edit");
+  log("edit_address_row", JSON.stringify(row));
+  await page.mouse.click(row.x, row.y);
+  await page.waitForTimeout(2000);
+  const modal = await page.evaluate(()=>document.body.innerText||"");
+  if (!/编辑退货地址/.test(modal)) throw new Error("edit_address_modal_not_found");
+  if (changes.region) await setRegion(newAddress.region);
+  const filled = await fillForm(newAddress);
+  await requestCode();
+  const flowId = "addr-" + Date.now().toString(36);
+  await fs.mkdir(FLOW_DIR,{recursive:true}).catch(()=>{});
+  await fs.writeFile(path.join(FLOW_DIR,flowId+".json"),JSON.stringify({flowId,mode:"edit",shop:JOB.shop,profile:JOB.profile,spaceName:JOB.spaceName || ("pdd-logistics-"+JOB.shop),oldAddress,address:newAddress,createdAt:Date.now()},null,1),"utf8");
+  return {status:"needs", needs:{code:"phone_code",flowId,question:"验证码已发送，请把6位手机验证码发我",phone:newAddress.phone}, before:oldAddress, after:newAddress, filled};
+}
+
+async function continueEdit() {
+  const flowPath=path.join(FLOW_DIR,String(JOB.flowId)+".json");
+  const flow=JSON.parse(await fs.readFile(flowPath,"utf8"));
+  if (flow.mode !== "edit") throw new Error("flow_mode_mismatch");
+  const pages=await task.pages().catch(()=>[]);
+  page=null;
+  for(const p of pages){ try{const t=await p.evaluate(()=>document.body.innerText||""); if(t.includes("编辑退货地址")) {page=p;break;}}catch(e){} }
+  if(!page) throw new Error("flow_page_not_found");
+  const filled=await page.evaluate((code)=>{
+    const vis=(x)=>{const r=x.getBoundingClientRect();return r.width>0&&r.height>0;};
+    const i=[...document.querySelectorAll("input")].find((x)=>vis(x)&&x.placeholder==="请输入手机验证码");
+    if(!i)return false; const setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set;
+    setter.call(i,code); i.dispatchEvent(new Event("input",{bubbles:true})); i.dispatchEvent(new Event("change",{bubbles:true})); return true;
+  },String(JOB.phoneCode));
+  if(!filled) throw new Error("code_input_not_found");
+  const btn=await page.evaluate(()=>{
+    const vis=(x)=>{const r=x.getBoundingClientRect();return r.width>0&&r.height>0;};
+    const t=(x)=>(x?(x.innerText||x.textContent||"").trim():"");
+    const b=[...document.querySelectorAll("button")].filter((x)=>vis(x)&&t(x)==="确认").pop();
+    if(!b)return null; const r=b.getBoundingClientRect(); return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};
+  });
+  if(!btn) throw new Error("address_confirm_button_not_found");
+  await page.mouse.click(btn.x,btn.y);
+  await page.waitForTimeout(2000);
+  const warned=await page.evaluate(()=>{const t=document.body.innerText||"";return /不符合规范|是否确认提交|确认提交|地址异常/.test(t);});
+  if(warned){
+    log("edit_address_warning_confirm");
+    const wbtn=await page.evaluate(()=>{
+      const vis=(x)=>{const r=x.getBoundingClientRect();return r.width>0&&r.height>0;};
+      const t=(x)=>(x?(x.innerText||x.textContent||"").trim():"");
+      const cands=[...document.querySelectorAll("button")].filter((x)=>vis(x)&&/^(确认提交|确认|继续提交|确定)$/.test(t(x)));
+      const b=cands[cands.length-1]; if(!b)return null; const r=b.getBoundingClientRect(); return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2),text:t(b)};
+    });
+    if(wbtn){ log("warning_click", wbtn.text); await page.mouse.click(wbtn.x,wbtn.y); await page.waitForTimeout(3000); }
+  }
+  const text=await page.evaluate(()=>document.body.innerText||"");
+  const newRow=await findAddressRow(flow.address,"编辑").catch(()=>null);
+  const oldRow=await findAddressRow(flow.oldAddress,"编辑").catch(()=>null);
+  const modalStill=text.includes("编辑退货地址");
+  if(!newRow||modalStill) throw new Error("address_edit_not_verified:row="+!!newRow+" modal="+modalStill);
+  const changedIdentity=flow.oldAddress.name!==flow.address.name||flow.oldAddress.phone!==flow.address.phone||flow.oldAddress.detail!==flow.address.detail;
+  if(changedIdentity&&oldRow) throw new Error("old_address_still_present_after_edit");
+  await fs.rm(flowPath).catch(()=>{});
+  return {status:"done", before:flow.oldAddress, after:flow.address, verified:true, rowText:(newRow&&newRow.text||"").slice(0,300)};
+}
+
 async function deleteAddress() {
   const a = JOB.address || {};
   const need = { name: String(a.name || "").trim(), phone: String(a.phone || "").trim(), region: a.region || {}, detail: String(a.detail || "").trim() };
@@ -281,14 +368,16 @@ async function deleteAddress() {
 }
 async function main() {
   const action=String(JOB.action||"");
-  await openShop(action === "continue-create");
+  await openShop(action === "continue-create" || action === "continue-edit");
   if (action==="list") {
     const addresses=await readAddresses();
     return {status:"done", addresses};
   }
   if (action==="prepare-create") return await prepareCreate();
+  if (action==="prepare-edit") return await prepareEdit();
   if (action==="delete") return await deleteAddress();
   if (action==="continue-create") return await continueCreate();
+  if (action==="continue-edit") return await continueEdit();
   throw new Error("action_unsupported:"+action);
 }
 

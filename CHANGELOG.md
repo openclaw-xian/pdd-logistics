@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.27 — 2026-12-02
+
+- 新增 `address-edit`：完整旧地址匹配 → 编辑弹窗 → 验证码 prepare/continue → 回读新地址；`confirmWrite:true`，不改默认地址。
+
 ## 0.3.26 — 2026-12-01
 
 - 并发文档补齐：参数表、并发产物、job_timeout/rate_limited 退出码；README 加 run-concurrent 入口；示例补 staggerMs/jobTimeoutSec。无代码逻辑变更。

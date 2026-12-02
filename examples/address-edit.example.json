@@ -1,0 +1,22 @@
+{
+  "mode": "address-edit",
+  "recordRoot": "<记录目录>",
+  "ledgerRoot": "<店铺运营日志>",
+  "confirmWrite": true,
+  "shops": [
+    "<店铺A>"
+  ],
+  "address": {
+    "name": "<旧收件人>",
+    "phone": "<旧手机号>",
+    "region": {
+      "province": "<省>",
+      "city": "<市>",
+      "district": "<区>"
+    },
+    "detail": "<旧详细地址>"
+  },
+  "changes": {
+    "detail": "<新详细地址>"
+  }
+}
